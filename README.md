@@ -10,10 +10,10 @@ Hệ thống giải trò chơi suy luận lưới (grid-deduction game **Griduct
 
 | Thành viên | Nhiệm vụ chính | Module |
 |---|---|---|
-| **A: Logic core** | Mô hình clue, resolver vùng, evaluator ngữ nghĩa, CNF encoder, extensions (mục 4.2) | `src/logic/` |
-| **B: SAT + Agent** | DPLL, kiểm tra entailment, uniqueness check, vòng lặp agent, trace (mục 4.3 + 4.4) | `src/sat/`, `src/agent/` |
-| **C: Engine + GUI** | Game engine, kết nối GUI với logic, highlight clue, Hint / Auto Solve / Load / Restart (mục 4.1) | `src/engine/`, `gui/` |
-| **D: Puzzle + Thực nghiệm** | Bộ puzzle, generator, verify, benchmark, tổng hợp số liệu báo cáo (mục 4.5) | `puzzles/`, `tools/`, `experiments/` |
+| **A: Logic core - Hải Nam** | Mô hình clue, resolver vùng, evaluator ngữ nghĩa, CNF encoder, extensions (mục 4.2) | `src/logic/` |
+| **B: SAT + Agent - Đức Tâm** | DPLL, kiểm tra entailment, uniqueness check, vòng lặp agent, trace (mục 4.3 + 4.4) | `src/sat/`, `src/agent/` |
+| **C: Engine + GUI - Trâm Anh** | Game engine, kết nối GUI với logic, highlight clue, Hint / Auto Solve / Load / Restart (mục 4.1) | `src/engine/`, `gui/` |
+| **D: Puzzle + Thực nghiệm - Tuấn Lâm** | Bộ puzzle, generator, verify, benchmark, tổng hợp số liệu báo cáo (mục 4.5) | `puzzles/`, `tools/`, `experiments/` |
 
 ---
 
@@ -52,7 +52,8 @@ Griductive-Solver/
 ├── .gitignore
 ├── docs/
 │   ├── part_a_report.md            # Báo cáo kỹ thuật Phần A (Logic core)
-│   └── part_b_sat_agent.md         # Báo cáo kỹ thuật Phần B (DPLL + Agent)
+│   ├── part_b_sat_agent.md         # Báo cáo kỹ thuật Phần B (DPLL + Agent)
+│   └── part_d_experiments.md       # Báo cáo thực nghiệm Phần D (benchmark, biểu đồ)
 ├── gui/                            # === PHẦN C: giao diện web ===
 │   ├── index.html
 │   ├── README.md
@@ -61,10 +62,14 @@ Griductive-Solver/
 │   │   ├── build.mjs
 │   │   └── src/avatar-bean.mjs
 │   └── static/                     # avatar.js (file BUILD, không sửa tay), engine-bridge.js (gọi API), fonts/, icons/
-├── puzzles/                        # 31 puzzle: 24 bộ chuẩn + 7 puzzle "daily"
+├── print_report_tables.py          # In bảng số liệu báo cáo ra terminal (để chụp màn hình)
+├── puzzles/                        # 31 puzzle: 24 bộ chuẩn + 7 puzzle "daily" mẫu theo thứ
 │   ├── {3x3,4x4,5x5}_{easy,medium,hard}_NN.json
 │   └── 00_daily_*.json             # 7 puzzle theo thứ trong tuần, độ khó tăng dần T2 → CN
-├── experiments/results/            # Kết quả benchmark (benchmark_team.{csv,json,md,tex})
+├── experiments/
+│   ├── results/                    # Kết quả benchmark (benchmark_*.{csv,json,md,tex})
+│   ├── charts/                     # Biểu đồ thực nghiệm (fig1..fig4, .png)
+│   └── stress_puzzles/             # Puzzle stress-test (3x3, 4x4, 5x5 hard)
 ├── tools/                          # === PHẦN D ===
 │   ├── README_D.md                 # Schema JSON + quy ước chung (đọc file này trước)
 │   ├── adapter.py                  # Cầu nối tới code của nhóm (run_team, team_evaluate, team_encode)
@@ -73,6 +78,7 @@ Griductive-Solver/
 │   ├── verify_puzzles.py           # Kiểm tra hợp lệ + nghiệm duy nhất (brute-force)
 │   ├── cross_check.py              # Kiểm tra chéo CNF encoder vs evaluator vs brute-force
 │   ├── benchmark.py                # Đo thực nghiệm (timeout, repeats, xuất csv/md/tex)
+│   ├── plot_experiments.py         # Vẽ biểu đồ từ kết quả benchmark vào experiments/charts/
 │   ├── reference.py, clues_ref.py, schema.py   # Bản tham chiếu độc lập và schema
 ├── src/
 │   ├── logic/                      # === PHẦN A ===
@@ -93,12 +99,14 @@ Griductive-Solver/
 │   │   ├── local_engine.py         # LocalGameEngine
 │   │   └── __main__.py             # CLI: python -m src.agent ...
 │   ├── engine/                     # === PHẦN C ===
-│   │   └── gui_server.py           # Server HTTP: phục vụ gui/ và API nối với engine + agent
+│   │   ├── gui_server.py           # Server HTTP: phục vụ gui/ và API nối với engine + agent
+│   │   └── daily.py                # Sinh, lưu cache và dọn puzzle theo ngày (cửa sổ 183 ngày)
 │   └── puzzles/sample_puzzles.py   # Puzzle 3x3 mẫu cho dev/test
-└── tests/                          # 40 unit tests
+└── tests/                          # 50 unit tests
     ├── run_tests.py
     ├── test_logic_core.py
     ├── test_cross_check.py
+    ├── test_daily.py
     └── test_sat_agent.py
 ```
 
@@ -156,7 +164,7 @@ python -m src.engine.gui_server      # mặc định cổng 8001
 
 Mở địa chỉ in ra trên terminal (mặc định <http://127.0.0.1:8001>). Cần mở GUI **qua đúng địa chỉ này** (đừng mở thẳng file `index.html`), vì giao diện gọi API của server. Dừng server bằng `Ctrl+C`.
 
-**Puzzle theo ngày:** lần đầu chạy, server tạo puzzle hôm nay trước rồi tạo ngầm các ngày còn lại (khoảng vài phút cho đủ 183 ngày ≈ 6 tháng), lưu ở `puzzles/daily/` (không commit). Các lần sau chỉ tạo thêm 1 puzzle mỗi ngày. Muốn tạo sẵn hết trước khi demo:
+**Puzzle theo ngày:** có hai loại khác nhau. 7 file `puzzles/00_daily_*.json` là puzzle mẫu theo thứ trong tuần, nằm trong 31 puzzle của repo. Còn puzzle theo từng ngày lịch mà GUI hiển thị được sinh tự động vào `puzzles/daily/` (không commit, không tính vào 31 puzzle). Lần đầu chạy, server tạo puzzle hôm nay trước rồi tạo ngầm các ngày còn lại (khoảng vài phút cho đủ 183 ngày ≈ 6 tháng), lưu ở `puzzles/daily/` (không commit). Các lần sau chỉ tạo thêm 1 puzzle mỗi ngày. Muốn tạo sẵn hết trước khi demo:
 
 ```bash
 python -m src.engine.daily           # dùng tất cả nhân CPU; --jobs N để giới hạn
@@ -169,7 +177,7 @@ Chức năng chính:
 - **Lịch theo ngày:** mỗi ngày có một puzzle riêng, độ khó tăng từ Thứ Hai (3×3 dễ) đến Chủ Nhật (5×5 khó). Bấm **icon lịch** để chọn ngày khác trong 183 ngày gần nhất; ngày chưa tới hoặc quá 6 tháng bị khoá. Cùng một ngày luôn ra cùng một puzzle. Có đồng hồ, cài đặt và thông báo tạm dừng khi chuyển tab.
 - **Avatar nhân vật:** mỗi nhân vật có avatar riêng (BeanHead), sinh cố định theo tên và id. Thẻ tội phạm đeo kính đen và khẩu trang, vẻ mặt khác với thẻ vô tội.
 
-API của server (chi tiết trong `src/engine/gui_server.py`): `GET /api/puzzles`, `GET /api/state`, `POST /api/start`, `/api/call`, `/api/hint`, `/api/step`, `/api/reset`.
+API của server (chi tiết trong `src/engine/gui_server.py`): `GET /api/puzzles`, `GET /api/daily`, `GET /api/state`, `POST /api/start`, `/api/upload` (Tải puzzle), `/api/call`, `/api/hint`, `/api/step`, `/api/reset`.
 
 ### 1b. Tùy chỉnh avatar (chỉ khi muốn sửa)
 
@@ -206,7 +214,7 @@ Tùy chọn: `--heuristic {first,jw}`, `--strategy {pruned,naive}`, `--queries`,
 ### 3. Chạy kiểm thử
 
 ```bash
-python tests/run_tests.py                                   # 40 tests
+python tests/run_tests.py                                   # 50 tests
 python -m unittest discover -s tests -p "test_*.py"         # hoặc dùng unittest
 ```
 
@@ -233,7 +241,26 @@ N=5: 235 clues x 400 assignments checked
 python tools/benchmark.py --backend team --timeout 60 --repeats 3
 ```
 
-Mỗi puzzle chạy trong một tiến trình riêng có timeout, **fail hoặc timeout được ghi lại chứ không bị bỏ**. Kết quả nằm trong `experiments/results/benchmark_team.{csv,json,md,tex}` với các chỉ số: biến chính/phụ, số clause, số SAT call, decisions/propagations/backtracks, số bước, số wave, thời gian.
+Mỗi puzzle chạy trong một tiến trình riêng có timeout, **fail hoặc timeout được ghi lại chứ không bị bỏ**. Kết quả nằm trong `experiments/results/` (mỗi lần chạy xuất 4 định dạng `.csv`, `.json`, `.md`, `.tex`), với các chỉ số: biến chính/phụ, số clause, số SAT call, decisions/propagations/backtracks, số bước, số wave, thời gian.
+
+Tham số `--backend` có hai giá trị: **`team`** là code thật của nhóm (`LogicAgent` + DPLL + CNF encoder, nối qua `tools/adapter.py`), còn **`reference`** là bản brute-force độc lập (`tools/reference.py`) dùng để đối chiếu. Các bộ kết quả có sẵn trong `experiments/results/`:
+
+| File (tiền tố `benchmark_`) | Nội dung |
+|---|---|
+| `team` | Backend `team`, cấu hình mặc định: chiến lược `pruned` + heuristic `first` |
+| `team_naive_first` | Backend `team`, chiến lược `naive` + heuristic `first` (baseline không cắt tỉa) |
+| `team_pruned_jw` | Backend `team`, chiến lược `pruned` + heuristic `jw` |
+| `reference` | Backend `reference` (brute-force): chỉ có số bước, số wave và thời gian, không có số liệu SAT |
+| `stress_and_edge` / `stress_timeout_test` | Puzzle stress-test, trường hợp biên và kiểm tra cơ chế timeout |
+
+Vẽ lại biểu đồ (ghi vào `experiments/charts/`) và in bảng cho báo cáo:
+
+```bash
+python tools/plot_experiments.py
+python print_report_tables.py summary
+```
+
+Chi tiết phân tích xem [`docs/part_d_experiments.md`](docs/part_d_experiments.md).
 
 Sinh lại puzzle (seed cố định, cho kết quả lặp lại được):
 
